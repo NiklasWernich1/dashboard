@@ -7,47 +7,49 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
-/* Farben: Petrol-Hintergrund, helle Kacheln, Bernstein für Abfahrten */
-html,body{margin:0;height:100%;overflow:hidden;background:#0d1a22;color:#e6eef0;
+html,body{margin:0;height:100%;overflow:hidden;color:#e6eef0;
+  background:#070f14;background:radial-gradient(ellipse at 70% 50%,#0f2430 0%,#070f14 70%);
   font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:14px;font-size:2.3vh}
-#app{position:absolute;top:0;left:0;right:0;bottom:0;padding:1.2vh;
+#bg{position:fixed;top:0;left:0;z-index:0}
+#app{position:absolute;top:0;left:0;right:0;bottom:0;z-index:1;padding:1.2vh;
   display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}
 .row{display:-webkit-flex;display:flex;-webkit-flex-direction:row;flex-direction:row;min-height:0}
 .top{-webkit-flex:1;flex:1}
-.bottom{height:22vh;margin-top:1.2vh}
+.bottom{height:20vh;margin-top:1.2vh}
 .col{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
   -webkit-flex:1;flex:1;min-width:0;margin-left:1.2vh}
-.tile{background:#16272f;border-radius:12px;padding:1.4vh 1.8vh;overflow:hidden;min-height:0;min-width:0;
-  -webkit-flex:1;flex:1;margin-bottom:1.2vh}
+.tile{background:rgba(18,34,43,.6);border:1px solid rgba(160,205,220,.14);border-radius:12px;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  padding:1.4vh 1.8vh;overflow:hidden;min-height:0;min-width:0;-webkit-flex:1;flex:1;margin-bottom:1.2vh}
 .col .tile:last-child{margin-bottom:0}
 .bottom .tile{margin-bottom:0;margin-right:1.2vh}
 .bottom .tile:last-child{margin-right:0}
-.big{-webkit-flex:2;flex:2;border-radius:20px;background:#1b3340;border-left:1vh solid #f2b84b;margin-bottom:0}
-h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#8fa9b2}
-.big h2{font-size:1.5em;color:#f2b84b}
-.muted{color:#8fa9b2}
+.big{-webkit-flex:1.5;flex:1.5;border-radius:20px;background:rgba(24,48,60,.68);
+  border-left:1vh solid #f2b84b;margin-bottom:0}
+h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
+.big h2{font-size:1.2em;color:#f2b84b}
+.muted{color:#9bb5be}
 .small{font-size:.8em}
 .temp{font-size:3em;font-weight:200;line-height:1}
-.clock{-webkit-flex:1.2;flex:1.2;background:#0d1a22;border:1px solid #284654}
+.clock{-webkit-flex:1;flex:1;background:rgba(7,15,20,.55)}
 .time{font-size:2.4em;font-weight:200;line-height:1}
-#map{position:relative;height:7.5vh;margin-top:.4em;border-radius:6px;background:#0d1a22;overflow:hidden;
-  background-image:linear-gradient(#284654 1px,transparent 1px),linear-gradient(90deg,#284654 1px,transparent 1px);
-  background-size:25% 33.33%}
-#dot{position:absolute;width:1.1vh;height:1.1vh;margin:-.55vh 0 0 -.55vh;border-radius:50%;background:#f2b84b;left:50%;top:50%}
-.dep{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-bottom:.55em;font-size:1.2em}
+.dep{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-bottom:.5em;font-size:1em}
 .badge{min-width:2.2em;text-align:center;padding:.1em .4em;border-radius:6px;font-weight:700;margin-right:.7em}
 .dir{-webkit-flex:1;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .min{color:#f2b84b;font-weight:600;margin-left:.6em;white-space:nowrap}
+#iss{display:none}
+#iss.ready{display:block}
 .hide-small{display:block}
 /* iPhone 14 Mini im Querformat: nur Västtrafik, Wetter und Uhr */
 @media (max-height:480px){
   html,body{font-size:14px;font-size:3.6vh}
-  .hide-small{display:none}
+  .hide-small,#iss.ready{display:none}
   .bottom{height:24vh}
 }
 </style>
 </head>
 <body>
+<canvas id="bg"></canvas>
 <div id="app">
   <div class="row top">
     <section class="tile big" id="vt">
@@ -65,10 +67,10 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#8fa9b2}
         <h2>Formel 1</h2>
         <div id="f1Body" class="muted">Hämtar …</div>
       </section>
-      <section class="tile hide-small" id="iss">
+      <section class="tile" id="iss">
         <h2>Rymdstationen ISS</h2>
         <div id="issText" class="muted small">Hämtar …</div>
-        <div id="map"><div id="dot"></div></div>
+        <div class="muted small">Syns som en gul prick på jorden.</div>
       </section>
     </div>
   </div>
@@ -82,18 +84,17 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#8fa9b2}
       <h2>Sport</h2>
       <div class="muted small">Resultat för Tyskland, Sverige, Arsenal och Kaiserslautern kopplas in i nästa steg.</div>
     </section>
-    <section class="tile hide-small" id="rel">
-      <h2>Nytt från artister</h2>
-      <div class="muted small" id="relBody"></div>
-    </section>
   </div>
 </div>
 
+<!-- Kartenbibliotheken (nur für die drehende Erde; ohne sie läuft der Rest trotzdem) -->
+<script src="https://cdn.jsdelivr.net/npm/d3-array@1.2.4/dist/d3-array.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-geo@1.12.1/dist/d3-geo.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 <script>
 /* ===== Inställningar ===== */
 var LAT = 57.71, LON = 11.97;                       // Göteborg
-var WORKER_URL = 'https://dashboard-vt.niklas-wernich-5fe.workers.dev/';   // hier später die Adresse deines Cloudflare-Workers einfügen
-var ARTISTS = ['Rammstein', 'Metallica', 'Eminem', 'Ikkimel'];
+var WORKER_URL = 'https://dashboard-vt.niklas-wernich-5fe.workers.dev/';
 
 /* ===== Hilfsfunktionen (ältere Safari-Versionen: kein fetch, kein let/const) ===== */
 function $(id) { return document.getElementById(id); }
@@ -101,7 +102,7 @@ function pad(n) { return n < 10 ? '0' + n : '' + n; }
 function getJSON(url, ok, fail) {
   var x = new XMLHttpRequest();
   x.open('GET', url, true);
-  x.timeout = 10000;
+  x.timeout = 15000;
   x.onreadystatechange = function () {
     if (x.readyState !== 4) { return; }
     if (x.status === 200) {
@@ -111,6 +112,66 @@ function getJSON(url, ok, fail) {
   x.ontimeout = function () { if (fail) { fail(); } };
   x.send();
 }
+
+/* ===== Hintergrund: Sterne und sich drehende Erde ===== */
+var cv = $('bg'), ctx = null, W = 0, H = 0, cx = 0, cy = 0, R = 0;
+var proj = null, geo = null, land = null, stars = [], iss = null;
+var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame ||
+          function (f) { return setTimeout(function () { f(new Date().getTime()); }, 33); };
+for (var s = 0; s < 90; s++) { stars.push([Math.random(), Math.random(), Math.random() * 1.4 + 0.4]); }
+
+function sizeBg() {
+  var dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  if (!ctx) { ctx = cv.getContext('2d'); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx = W * 0.68; cy = H * 0.52; R = Math.min(W, H) * 0.55;
+  if (proj) { proj.translate([cx, cy]).scale(R); }
+}
+
+function frame(t) {
+  var i;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(230,238,240,0.55)';
+  for (i = 0; i < stars.length; i++) { ctx.fillRect(stars[i][0] * W, stars[i][1] * H, stars[i][2], stars[i][2]); }
+  if (proj && land) {
+    proj.rotate([(t * 0.003) % 360, -20]);
+    var g = ctx.createRadialGradient(cx, cy, R * 0.98, cx, cy, R * 1.12);
+    g.addColorStop(0, 'rgba(90,170,190,0.35)'); g.addColorStop(1, 'rgba(90,170,190,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, R * 1.12, 0, 6.2832); ctx.fill();
+    var o = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R);
+    o.addColorStop(0, '#17465a'); o.addColorStop(1, '#0a1c26');
+    ctx.fillStyle = o; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); geo(land);
+    ctx.fillStyle = '#2e6a7c'; ctx.fill();
+    ctx.strokeStyle = 'rgba(150,205,220,0.5)'; ctx.lineWidth = 0.6; ctx.stroke();
+    if (iss) {
+      var p = proj([iss.lon, iss.lat]), c = proj.invert([cx, cy]);
+      if (p && c && d3.geoDistance([iss.lon, iss.lat], c) < 1.45) {
+        ctx.fillStyle = 'rgba(242,184,75,0.3)'; ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = '#f2b84b'; ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 6.2832); ctx.fill();
+      }
+    }
+  }
+  raf(frame);
+}
+
+function startGlobe() {
+  if (typeof d3 === 'undefined' || typeof topojson === 'undefined' || !d3.geoOrthographic) { return; }
+  getJSON('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/land-110m.json', function (topo) {
+    land = topojson.feature(topo, topo.objects.land);
+    proj = d3.geoOrthographic().clipAngle(90).translate([cx, cy]).scale(R);
+    geo = d3.geoPath().projection(proj).context(ctx);
+    $('iss').className = 'tile ready';
+  });
+}
+sizeBg();
+window.addEventListener('resize', sizeBg, false);
+window.addEventListener('orientationchange', function () { setTimeout(sizeBg, 300); }, false);
+raf(frame);
+startGlobe();
 
 /* ===== Uhr, Datum, Kalenderwoche ===== */
 var DAYS = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
@@ -182,15 +243,11 @@ function loadF1() {
 function loadISS() {
   getJSON('https://api.wheretheiss.at/v1/satellites/25544', function (j) {
     var lat = j.latitude, lon = j.longitude;
+    iss = { lat: lat, lon: lon };
     $('issText').innerHTML = Math.abs(lat).toFixed(1) + '°' + (lat >= 0 ? 'N' : 'S') + ', ' +
       Math.abs(lon).toFixed(1) + '°' + (lon >= 0 ? 'Ö' : 'V') + ', ' + Math.round(j.altitude) + ' km upp';
-    $('dot').style.left = ((lon + 180) / 360 * 100) + '%';
-    $('dot').style.top = ((90 - lat) / 180 * 100) + '%';
   }, function () { $('issText').innerHTML = 'Ingen data just nu'; });
 }
-
-/* ===== Artister (Nyutgivningar kopplas in när Spotify-nyckeln finns) ===== */
-$('relBody').innerHTML = 'Bevakas: ' + ARTISTS.join(', ') + '. Nyutgivningar kopplas in i nästa steg.';
 
 /* ===== Västtrafik-Abfahrten (über deinen Zwischendienst) ===== */
 function loadDeps() {
