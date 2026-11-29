@@ -34,6 +34,10 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#8fa9b2}
   background-image:linear-gradient(#284654 1px,transparent 1px),linear-gradient(90deg,#284654 1px,transparent 1px);
   background-size:25% 33.33%}
 #dot{position:absolute;width:1.1vh;height:1.1vh;margin:-.55vh 0 0 -.55vh;border-radius:50%;background:#f2b84b;left:50%;top:50%}
+.dep{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-bottom:.55em;font-size:1.2em}
+.badge{min-width:2.2em;text-align:center;padding:.1em .4em;border-radius:6px;font-weight:700;margin-right:.7em}
+.dir{-webkit-flex:1;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.min{color:#f2b84b;font-weight:600;margin-left:.6em;white-space:nowrap}
 .hide-small{display:block}
 /* iPhone 14 Mini im Querformat: nur Västtrafik, Wetter und Uhr */
 @media (max-height:480px){
@@ -48,7 +52,7 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#8fa9b2}
   <div class="row top">
     <section class="tile big" id="vt">
       <h2>Kaptensgatan</h2>
-      <div class="muted">Avgångar från Västtrafik kopplas in i nästa steg.</div>
+      <div id="vtBody" class="muted">Avgångar kopplas in i nästa steg.</div>
     </section>
     <div class="col">
       <section class="tile" id="weather">
@@ -88,6 +92,7 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#8fa9b2}
 <script>
 /* ===== Inställningar ===== */
 var LAT = 57.71, LON = 11.97;                       // Göteborg
+var WORKER_URL = '';   // hier später die Adresse deines Cloudflare-Workers einfügen
 var ARTISTS = ['Rammstein', 'Metallica', 'Eminem', 'Ikkimel'];
 
 /* ===== Hilfsfunktionen (ältere Safari-Versionen: kein fetch, kein let/const) ===== */
@@ -187,11 +192,34 @@ function loadISS() {
 /* ===== Artister (Nyutgivningar kopplas in när Spotify-nyckeln finns) ===== */
 $('relBody').innerHTML = 'Bevakas: ' + ARTISTS.join(', ') + '. Nyutgivningar kopplas in i nästa steg.';
 
+/* ===== Västtrafik-Abfahrten (über deinen Zwischendienst) ===== */
+function loadDeps() {
+  if (!WORKER_URL) { return; }
+  var box = $('vtBody');
+  getJSON(WORKER_URL, function (j) {
+    var list = j.departures || [];
+    box.innerHTML = '';
+    if (!list.length) { box.className = 'muted'; box.innerHTML = 'Inga avgångar just nu'; return; }
+    box.className = '';
+    for (var i = 0; i < list.length && i < 8; i++) {
+      var d = list[i];
+      var row = document.createElement('div'); row.className = 'dep';
+      var b = document.createElement('span'); b.className = 'badge';
+      b.style.background = d.bg; b.style.color = d.fg; b.appendChild(document.createTextNode(d.line));
+      var t = document.createElement('span'); t.className = 'dir'; t.appendChild(document.createTextNode(d.dir));
+      var m = document.createElement('span'); m.className = 'min';
+      m.appendChild(document.createTextNode(d.cancelled ? 'inställd' : (d.mins === 0 ? 'nu' : d.mins + ' min')));
+      row.appendChild(b); row.appendChild(t); row.appendChild(m); box.appendChild(row);
+    }
+  }, function () { box.className = 'muted'; box.innerHTML = 'Ingen avgångsdata just nu'; });
+}
+
 /* ===== Start ===== */
 tick(); setInterval(tick, 1000);
 loadWeather(); setInterval(loadWeather, 600000);
 loadF1();      setInterval(loadF1, 3600000);
 loadISS();     setInterval(loadISS, 10000);
+loadDeps();    setInterval(loadDeps, 30000);
 </script>
 </body>
 </html>
