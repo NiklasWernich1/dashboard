@@ -12,6 +12,10 @@ html,body{margin:0;height:100%;overflow:hidden;color:#e6eef0;
   font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:14px;font-size:2.3vh}
 #bg{position:fixed;top:0;left:0;z-index:0}
 #app{position:absolute;top:0;left:0;right:0;bottom:0;z-index:1;padding:1.2vh;
+  padding-top:calc(1.2vh + constant(safe-area-inset-top));padding-top:calc(1.2vh + env(safe-area-inset-top));
+  padding-right:calc(1.2vh + constant(safe-area-inset-right));padding-right:calc(1.2vh + env(safe-area-inset-right));
+  padding-bottom:calc(1.2vh + constant(safe-area-inset-bottom));padding-bottom:calc(1.2vh + env(safe-area-inset-bottom));
+  padding-left:calc(1.2vh + constant(safe-area-inset-left));padding-left:calc(1.2vh + env(safe-area-inset-left));
   display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}
 .row{display:-webkit-flex;display:flex;-webkit-flex-direction:row;flex-direction:row;min-height:0}
 .top{-webkit-flex:1;flex:1}
@@ -37,13 +41,12 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
 .badge{min-width:2.2em;text-align:center;padding:.1em .4em;border-radius:6px;font-weight:700;margin-right:.7em}
 .dir{-webkit-flex:1;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .min{color:#f2b84b;font-weight:600;margin-left:.6em;white-space:nowrap}
-#iss{display:none}
-#iss.ready{display:block}
+#weather{-webkit-flex:none;flex:none}
 .hide-small{display:block}
 /* iPhone 14 Mini im Querformat: nur Västtrafik, Wetter und Uhr */
 @media (max-height:480px){
   html,body{font-size:14px;font-size:3.6vh}
-  .hide-small,#iss.ready{display:none}
+  .hide-small{display:none}
   .bottom{height:24vh}
 }
 </style>
@@ -62,15 +65,6 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
         <div class="temp" id="wTemp">–</div>
         <div id="wText" class="muted">Hämtar …</div>
         <div id="wSun" class="muted small"></div>
-      </section>
-      <section class="tile hide-small" id="f1">
-        <h2>Formel 1</h2>
-        <div id="f1Body" class="muted">Hämtar …</div>
-      </section>
-      <section class="tile" id="iss">
-        <h2>Rymdstationen ISS</h2>
-        <div id="issText" class="muted small">Hämtar …</div>
-        <div class="muted small">Syns som en gul prick på jorden.</div>
       </section>
     </div>
   </div>
@@ -154,6 +148,11 @@ function frame(t) {
         ctx.fillStyle = '#f2b84b'; ctx.beginPath(); ctx.arc(p[0], p[1], 4.5, 0, 6.2832); ctx.fill();
       }
     }
+    var gp = proj([LON, LAT]), gc = proj.invert([cx, cy]);
+    if (gp && gc && d3.geoDistance([LON, LAT], gc) < 1.45) {
+      ctx.fillStyle = 'rgba(229,72,77,0.3)'; ctx.beginPath(); ctx.arc(gp[0], gp[1], 10, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = '#e5484d'; ctx.beginPath(); ctx.arc(gp[0], gp[1], 4, 0, 6.2832); ctx.fill();
+    }
   }
   raf(frame);
 }
@@ -164,7 +163,6 @@ function startGlobe() {
     land = topojson.feature(topo, topo.objects.land);
     proj = d3.geoOrthographic().clipAngle(90).translate([cx, cy]).scale(R);
     geo = d3.geoPath().projection(proj).context(ctx);
-    $('iss').className = 'tile ready';
   });
 }
 sizeBg();
@@ -227,26 +225,12 @@ function loadWeather() {
   }, function () { $('wText').innerHTML = 'Ingen väderdata just nu'; });
 }
 
-/* ===== Formel 1 (Jolpica, ingen nyckel) ===== */
-function loadF1() {
-  getJSON('https://api.jolpi.ca/ergast/f1/current/last/results.json', function (j) {
-    var r = j.MRData.RaceTable.Races[0];
-    var s = '<div>' + r.raceName + '</div><div class="small">';
-    for (var i = 0; i < 3 && i < r.Results.length; i++) {
-      s += (i + 1) + '. ' + r.Results[i].Driver.familyName + '&nbsp;&nbsp;';
-    }
-    $('f1Body').innerHTML = s + '</div>';
-  }, function () { $('f1Body').innerHTML = 'Ingen data just nu'; });
-}
-
 /* ===== ISS (wheretheiss.at, ingen nyckel) ===== */
 function loadISS() {
   getJSON('https://api.wheretheiss.at/v1/satellites/25544', function (j) {
     var lat = j.latitude, lon = j.longitude;
     iss = { lat: lat, lon: lon };
-    $('issText').innerHTML = Math.abs(lat).toFixed(1) + '°' + (lat >= 0 ? 'N' : 'S') + ', ' +
-      Math.abs(lon).toFixed(1) + '°' + (lon >= 0 ? 'Ö' : 'V') + ', ' + Math.round(j.altitude) + ' km upp';
-  }, function () { $('issText').innerHTML = 'Ingen data just nu'; });
+  });
 }
 
 /* ===== Västtrafik-Abfahrten (über deinen Zwischendienst) ===== */
@@ -274,7 +258,6 @@ function loadDeps() {
 /* ===== Start ===== */
 tick(); setInterval(tick, 1000);
 loadWeather(); setInterval(loadWeather, 600000);
-loadF1();      setInterval(loadF1, 3600000);
 loadISS();     setInterval(loadISS, 10000);
 loadDeps();    setInterval(loadDeps, 30000);
 </script>
