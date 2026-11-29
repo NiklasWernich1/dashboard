@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+/* Farben: Petrol-Hintergrund, helle Kacheln, Bernstein für Abfahrten */
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1a22;color:#e6eef0;
+  font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-size:14px;font-size:2.3vh}
+#app{position:absolute;top:0;left:0;right:0;bottom:0;padding:1.2vh;
+  display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}
+.row{display:-webkit-flex;display:flex;-webkit-flex-direction:row;flex-direction:row;min-height:0}
+.top{-webkit-flex:1;flex:1}
+.bottom{height:22vh;margin-top:1.2vh}
+.col{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
+  -webkit-flex:1;flex:1;min-width:0;margin-left:1.2vh}
+.tile{background:#16272f;border-radius:12px;padding:1.4vh 1.8vh;overflow:hidden;min-height:0;min-width:0;
+  -webkit-flex:1;flex:1;margin-bottom:1.2vh}
+.col .tile:last-child{margin-bottom:0}
+.bottom .tile{margin-bottom:0;margin-right:1.2vh}
+.bottom .tile:last-child{margin-right:0}
+.big{-webkit-flex:2;flex:2;border-radius:20px;background:#1b3340;border-left:1vh solid #f2b84b;margin-bottom:0}
+h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#8fa9b2}
+.big h2{font-size:1.5em;color:#f2b84b}
+.muted{color:#8fa9b2}
+.small{font-size:.8em}
+.temp{font-size:3em;font-weight:200;line-height:1}
+.clock{-webkit-flex:1.2;flex:1.2;background:#0d1a22;border:1px solid #284654}
+.time{font-size:2.4em;font-weight:200;line-height:1}
+#map{position:relative;height:7.5vh;margin-top:.4em;border-radius:6px;background:#0d1a22;overflow:hidden;
+  background-image:linear-gradient(#284654 1px,transparent 1px),linear-gradient(90deg,#284654 1px,transparent 1px);
+  background-size:25% 33.33%}
+#dot{position:absolute;width:1.1vh;height:1.1vh;margin:-.55vh 0 0 -.55vh;border-radius:50%;background:#f2b84b;left:50%;top:50%}
+.hide-small{display:block}
+/* iPhone 14 Mini im Querformat: nur Västtrafik, Wetter und Uhr */
+@media (max-height:480px){
+  html,body{font-size:14px;font-size:3.6vh}
+  .hide-small{display:none}
+  .bottom{height:24vh}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="row top">
+    <section class="tile big" id="vt">
+      <h2>Kaptensgatan</h2>
+      <div class="muted">Avgångar från Västtrafik kopplas in i nästa steg.</div>
+    </section>
+    <div class="col">
+      <section class="tile" id="weather">
+        <h2>Väder i Göteborg</h2>
+        <div class="temp" id="wTemp">–</div>
+        <div id="wText" class="muted">Hämtar …</div>
+        <div id="wSun" class="muted small"></div>
+      </section>
+      <section class="tile hide-small" id="f1">
+        <h2>Formel 1</h2>
+        <div id="f1Body" class="muted">Hämtar …</div>
+      </section>
+      <section class="tile hide-small" id="iss">
+        <h2>Rymdstationen ISS</h2>
+        <div id="issText" class="muted small">Hämtar …</div>
+        <div id="map"><div id="dot"></div></div>
+      </section>
+    </div>
+  </div>
+  <div class="row bottom">
+    <section class="tile clock">
+      <div class="time" id="time">--:--</div>
+      <div id="date" class="small"></div>
+      <div id="nameday" class="muted small"></div>
+    </section>
+    <section class="tile hide-small" id="sport">
+      <h2>Sport</h2>
+      <div class="muted small">Resultat för Tyskland, Sverige, Arsenal och Kaiserslautern kopplas in i nästa steg.</div>
+    </section>
+    <section class="tile hide-small" id="rel">
+      <h2>Nytt från artister</h2>
+      <div class="muted small" id="relBody"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+/* ===== Inställningar ===== */
+var LAT = 57.71, LON = 11.97;                       // Göteborg
+var ARTISTS = ['Rammstein', 'Metallica', 'Eminem', 'Ikkimel'];
+
+/* ===== Hilfsfunktionen (ältere Safari-Versionen: kein fetch, kein let/const) ===== */
+function $(id) { return document.getElementById(id); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function getJSON(url, ok, fail) {
+  var x = new XMLHttpRequest();
+  x.open('GET', url, true);
+  x.timeout = 10000;
+  x.onreadystatechange = function () {
+    if (x.readyState !== 4) { return; }
+    if (x.status === 200) {
+      try { ok(JSON.parse(x.responseText)); } catch (e) { if (fail) { fail(); } }
+    } else if (fail) { fail(); }
+  };
+  x.ontimeout = function () { if (fail) { fail(); } };
+  x.send();
+}
+
+/* ===== Uhr, Datum, Kalenderwoche ===== */
+var DAYS = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
+var MONTHS = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti',
+              'september', 'oktober', 'november', 'december'];
+function weekNo(d) {
+  var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  var day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  var y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 86400000 + 1) / 7);
+}
+var lastDay = '';
+function tick() {
+  var d = new Date();
+  $('time').innerHTML = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  $('date').innerHTML = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ', v. ' + weekNo(d);
+  var key = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+  if (key !== lastDay) { lastDay = key; loadNameday(d); }
+}
+
+/* ===== Namnsdag (öppet API, ingen nyckel) ===== */
+function loadNameday(d) {
+  var url = 'https://sholiday.faboul.se/dagar/v2.1/' + d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate());
+  getJSON(url, function (j) {
+    var n = (j.dagar && j.dagar[0] && j.dagar[0].namnsdag) || [];
+    $('nameday').innerHTML = n.length ? 'Namnsdag: ' + n.join(', ') : '';
+  });
+}
+
+/* ===== Väder (Open-Meteo, ingen nyckel) ===== */
+function wText(c) {
+  if (c === 0) { return 'Klart'; }
+  if (c <= 2) { return 'Mest klart'; }
+  if (c === 3) { return 'Mulet'; }
+  if (c === 45 || c === 48) { return 'Dimma'; }
+  if (c >= 51 && c <= 57) { return 'Duggregn'; }
+  if (c >= 61 && c <= 67) { return 'Regn'; }
+  if (c >= 71 && c <= 77) { return 'Snö'; }
+  if (c >= 80 && c <= 82) { return 'Regnskurar'; }
+  if (c === 85 || c === 86) { return 'Snöbyar'; }
+  if (c >= 95) { return 'Åska'; }
+  return '';
+}
+function loadWeather() {
+  var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
+    '&current=temperature_2m,weather_code,wind_speed_10m&daily=sunrise,sunset&timezone=Europe%2FStockholm&forecast_days=1';
+  getJSON(url, function (j) {
+    var c = j.current;
+    $('wTemp').innerHTML = Math.round(c.temperature_2m) + '°';
+    $('wText').innerHTML = wText(c.weather_code) + ', vind ' + Math.round(c.wind_speed_10m / 3.6) + ' m/s';
+    $('wSun').innerHTML = 'Sol upp ' + j.daily.sunrise[0].slice(11, 16) + ', ner ' + j.daily.sunset[0].slice(11, 16);
+  }, function () { $('wText').innerHTML = 'Ingen väderdata just nu'; });
+}
+
+/* ===== Formel 1 (Jolpica, ingen nyckel) ===== */
+function loadF1() {
+  getJSON('https://api.jolpi.ca/ergast/f1/current/last/results.json', function (j) {
+    var r = j.MRData.RaceTable.Races[0];
+    var s = '<div>' + r.raceName + '</div><div class="small">';
+    for (var i = 0; i < 3 && i < r.Results.length; i++) {
+      s += (i + 1) + '. ' + r.Results[i].Driver.familyName + '&nbsp;&nbsp;';
+    }
+    $('f1Body').innerHTML = s + '</div>';
+  }, function () { $('f1Body').innerHTML = 'Ingen data just nu'; });
+}
+
+/* ===== ISS (wheretheiss.at, ingen nyckel) ===== */
+function loadISS() {
+  getJSON('https://api.wheretheiss.at/v1/satellites/25544', function (j) {
+    var lat = j.latitude, lon = j.longitude;
+    $('issText').innerHTML = Math.abs(lat).toFixed(1) + '°' + (lat >= 0 ? 'N' : 'S') + ', ' +
+      Math.abs(lon).toFixed(1) + '°' + (lon >= 0 ? 'Ö' : 'V') + ', ' + Math.round(j.altitude) + ' km upp';
+    $('dot').style.left = ((lon + 180) / 360 * 100) + '%';
+    $('dot').style.top = ((90 - lat) / 180 * 100) + '%';
+  }, function () { $('issText').innerHTML = 'Ingen data just nu'; });
+}
+
+/* ===== Artister (Nyutgivningar kopplas in när Spotify-nyckeln finns) ===== */
+$('relBody').innerHTML = 'Bevakas: ' + ARTISTS.join(', ') + '. Nyutgivningar kopplas in i nästa steg.';
+
+/* ===== Start ===== */
+tick(); setInterval(tick, 1000);
+loadWeather(); setInterval(loadWeather, 600000);
+loadF1();      setInterval(loadF1, 3600000);
+loadISS();     setInterval(loadISS, 10000);
+</script>
+</body>
+</html>
