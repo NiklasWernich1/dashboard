@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;overflow:hidden;color:#e6eef0;
   display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}
 .row{display:-webkit-flex;display:flex;-webkit-flex-direction:row;flex-direction:row;min-height:0}
 .top{-webkit-flex:1;flex:1}
-.bottom{height:20vh;margin-top:1.2vh}
+.bottom{height:25vh;margin-top:1.2vh}
 .col{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;
   -webkit-flex:1;flex:1;min-width:0;margin-left:1.2vh}
 .tile{background:rgba(18,34,43,.6);border:1px solid rgba(160,205,220,.14);border-radius:12px;
@@ -42,6 +42,8 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
 .dir{-webkit-flex:1;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .min{color:#f2b84b;font-weight:600;margin-left:.6em;white-space:nowrap}
 #weather{-webkit-flex:none;flex:none}
+.sp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.3em}
+.sp b{color:#e6eef0;margin-right:.5em}
 .hide-small{display:block}
 /* iPhone 14 Mini im Querformat: nur Västtrafik, Wetter und Uhr */
 @media (max-height:480px){
@@ -76,7 +78,7 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
     </section>
     <section class="tile hide-small" id="sport">
       <h2>Sport</h2>
-      <div class="muted small">Resultat för Tyskland, Sverige, Arsenal och Kaiserslautern kopplas in i nästa steg.</div>
+      <div id="sportBody" class="muted small">Hämtar …</div>
     </section>
   </div>
 </div>
@@ -255,11 +257,55 @@ function loadDeps() {
   }, function () { box.className = 'muted'; box.innerHTML = 'Ingen avgångsdata just nu'; });
 }
 
+/* ===== Sport (TheSportsDB, kostenloser Schlüssel) ===== */
+var TEAMS = [{ id: 133907, name: 'Tyskland' }, { id: 133916, name: 'Sverige' },
+             { id: 133604, name: 'Arsenal' }, { id: 133663, name: 'Kaiserslautern' }];
+var SDB = 'https://www.thesportsdb.com/api/v1/json/123/';
+var spLast = {}, spNext = {};
+function dm(d) { var p = d.split('-'); return parseInt(p[2], 10) + '/' + parseInt(p[1], 10); }
+function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function lastOf(list) {
+  var best = null;
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i];
+    if (e.intHomeScore === null || e.intHomeScore === undefined || e.intHomeScore === '') { continue; }
+    if (!best || e.dateEvent > best.dateEvent) { best = e; }
+  }
+  return best;
+}
+function nextOf(list) {
+  var t = todayStr(), best = null;
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i];
+    if (e.dateEvent >= t && (!best || e.dateEvent < best.dateEvent)) { best = e; }
+  }
+  return best;
+}
+function renderSport() {
+  var box = $('sportBody');
+  box.innerHTML = '';
+  for (var i = 0; i < TEAMS.length; i++) {
+    var id = TEAMS[i].id, l = spLast[id], n = spNext[id];
+    var row = document.createElement('div'); row.className = 'sp';
+    var b = document.createElement('b'); b.appendChild(document.createTextNode(TEAMS[i].name));
+    var txt = l ? (l.strHomeTeam + ' ' + l.intHomeScore + '–' + l.intAwayScore + ' ' + l.strAwayTeam + ' (' + dm(l.dateEvent) + ')') : '–';
+    if (n) { txt += '  ·  nästa: ' + n.strHomeTeam + '–' + n.strAwayTeam + ' (' + dm(n.dateEvent) + ')'; }
+    row.appendChild(b); row.appendChild(document.createTextNode(txt)); box.appendChild(row);
+  }
+}
+function loadSport() {
+  TEAMS.forEach(function (t) {
+    getJSON(SDB + 'eventslast.php?id=' + t.id, function (j) { spLast[t.id] = lastOf(j.results || []); renderSport(); });
+    getJSON(SDB + 'eventsnext.php?id=' + t.id, function (j) { spNext[t.id] = nextOf(j.events || []); renderSport(); });
+  });
+}
+
 /* ===== Start ===== */
 tick(); setInterval(tick, 1000);
 loadWeather(); setInterval(loadWeather, 600000);
 loadISS();     setInterval(loadISS, 10000);
 loadDeps();    setInterval(loadDeps, 30000);
+loadSport();   setInterval(loadSport, 1800000);
 </script>
 </body>
 </html>
