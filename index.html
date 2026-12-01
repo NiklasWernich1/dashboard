@@ -28,24 +28,25 @@ html,body{margin:0;height:100%;overflow:hidden;color:#e6eef0;
 .col .tile:last-child{margin-bottom:0}
 .bottom .tile{margin-bottom:0;margin-right:1.2vh}
 .bottom .tile:last-child{margin-right:0}
-.big{-webkit-flex:1.5;flex:1.5;border-radius:20px;background:rgba(24,48,60,.68);
+.big{-webkit-flex:1;flex:1;border-radius:20px;background:rgba(24,48,60,.68);
   border-left:1vh solid #f2b84b;margin-bottom:0}
 h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
 .big h2{font-size:1.2em;color:#f2b84b}
 .muted{color:#9bb5be}
 .small{font-size:.8em}
-.temp{font-size:3em;font-weight:200;line-height:1}
-.clock{-webkit-flex:1;flex:1;background:rgba(7,15,20,.55)}
+.temp{font-size:2.2em;font-weight:200;line-height:1}
+.clock{-webkit-flex:1.3;flex:1.3;background:rgba(7,15,20,.55);display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+.clockL{-webkit-flex:1;flex:1}
+.wx{text-align:right;margin-left:auto;padding-left:1.5vh}
 .time{font-size:2.4em;font-weight:200;line-height:1}
 .dep{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;margin-bottom:.5em;font-size:1em}
 .badge{min-width:2.2em;text-align:center;padding:.1em .4em;border-radius:6px;font-weight:700;margin-right:.7em}
 .dir{-webkit-flex:1;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .min{color:#f2b84b;font-weight:600;margin-left:.6em;white-space:nowrap}
-#weather{-webkit-flex:none;flex:none}
+#tripTile{-webkit-flex:none;flex:none}
 .sp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.3em}
 .sp b{color:#e6eef0;margin-right:.5em}
-.trip{margin-top:.8em;padding-top:.7em;border-top:1px solid rgba(160,205,220,.2)}
-.trip h3{margin:0 0 .35em;font-size:.95em;font-weight:600;color:#f2b84b}
+.trip h3{margin:0 0 .5em;font-size:1.2em;font-weight:600;color:#f2b84b}
 .trip .t1{font-weight:600}
 .trip .t2{color:#9bb5be;font-size:.85em;margin-bottom:.45em}
 .hide-small{display:block}
@@ -64,22 +65,26 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
     <section class="tile big" id="vt">
       <h2>Kaptensgatan</h2>
       <div id="vtBody" class="muted">Avgångar kopplas in i nästa steg.</div>
-      <div id="vtTrip" class="trip"></div>
     </section>
     <div class="col">
-      <section class="tile" id="weather">
-        <h2>Väder i Göteborg</h2>
-        <div class="temp" id="wTemp">–</div>
-        <div id="wText" class="muted">Hämtar …</div>
-        <div id="wSun" class="muted small"></div>
+      <section class="tile" id="tripTile">
+        <div id="vtTrip" class="trip"><div class="muted">Hämtar resor …</div></div>
       </section>
     </div>
   </div>
   <div class="row bottom">
     <section class="tile clock">
-      <div class="time" id="time">--:--</div>
-      <div id="date" class="small"></div>
-      <div id="nameday" class="muted small"></div>
+      <div class="clockL">
+        <div class="time" id="time">--:--</div>
+        <div id="date" class="small"></div>
+        <div id="nameday" class="muted small"></div>
+      </div>
+      <div class="wx" id="weather">
+        <div class="muted small">Göteborg</div>
+        <div class="temp" id="wTemp">–</div>
+        <div id="wText" class="muted small">Hämtar …</div>
+        <div id="wSun" class="muted small"></div>
+      </div>
     </section>
     <section class="tile hide-small" id="sport">
       <h2>Sport</h2>
@@ -108,7 +113,11 @@ function getJSON(url, ok, fail) {
     if (x.readyState !== 4) { return; }
     if (x.status === 200) {
       try { ok(JSON.parse(x.responseText)); } catch (e) { if (fail) { fail(); } }
-    } else if (fail) { fail(); }
+    } else if (fail) {
+      var err = null;
+      try { err = JSON.parse(x.responseText).error; } catch (e2) { }
+      fail(err);
+    }
   };
   x.ontimeout = function () { if (fail) { fail(); } };
   x.send();
@@ -268,13 +277,17 @@ function dur(m) { return m === null ? '' : (m >= 60 ? Math.floor(m / 60) + ' t '
 function loadTrip() {
   if (!WORKER_URL) { return; }
   var box = $('vtTrip');
-  getJSON(WORKER_URL + 'journey', function (j) {
-    var list = j.journeys || [];
+  function head() {
     box.innerHTML = '';
     var h = document.createElement('h3'); h.appendChild(document.createTextNode('Till Strömstad'));
     box.appendChild(h);
+  }
+  getJSON(WORKER_URL + 'journey', function (j) {
+    var list = j.journeys || [];
+    head();
+    tripShown = true;
     if (!list.length) { var n = document.createElement('div'); n.className = 'muted'; n.appendChild(document.createTextNode('Inga resor hittades')); box.appendChild(n); return; }
-    for (var i = 0; i < list.length && i < 2; i++) {
+    for (var i = 0; i < list.length && i < 3; i++) {
       var r = list[i];
       var a = document.createElement('div'); a.className = 't1';
       a.appendChild(document.createTextNode('Avgår ' + r.dep + (r.inMins !== null ? ' (om ' + r.inMins + ' min)' : '') + ', framme ' + r.arr));
@@ -282,8 +295,15 @@ function loadTrip() {
       b.appendChild(document.createTextNode(dur(r.durMins) + ', ' + (r.changes === 0 ? 'direkt' : r.changes + ' byte') + (r.lines.length ? ', ' + r.lines.join(' → ') : '')));
       box.appendChild(a); box.appendChild(b);
     }
-  }, function () { box.innerHTML = ''; });
+  }, function (err) {
+    if (tripShown) { return; }
+    head();
+    var m = document.createElement('div'); m.className = 'muted small';
+    m.appendChild(document.createTextNode('Kunde inte hämta resor' + (err ? ': ' + err : '')));
+    box.appendChild(m);
+  });
 }
+var tripShown = false;
 
 /* ===== Sport (TheSportsDB, kostenloser Schlüssel) ===== */
 var TEAMS = [{ id: 133907, name: 'Tyskland' }, { id: 133916, name: 'Sverige' },
