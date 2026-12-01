@@ -44,6 +44,10 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
 #weather{-webkit-flex:none;flex:none}
 .sp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.3em}
 .sp b{color:#e6eef0;margin-right:.5em}
+.trip{margin-top:.8em;padding-top:.7em;border-top:1px solid rgba(160,205,220,.2)}
+.trip h3{margin:0 0 .35em;font-size:.95em;font-weight:600;color:#f2b84b}
+.trip .t1{font-weight:600}
+.trip .t2{color:#9bb5be;font-size:.85em;margin-bottom:.45em}
 .hide-small{display:block}
 /* iPhone 14 Mini im Querformat: nur Västtrafik, Wetter und Uhr */
 @media (max-height:480px){
@@ -60,6 +64,7 @@ h2{margin:0 0 .5em;font-size:1em;font-weight:600;color:#9bb5be}
     <section class="tile big" id="vt">
       <h2>Kaptensgatan</h2>
       <div id="vtBody" class="muted">Avgångar kopplas in i nästa steg.</div>
+      <div id="vtTrip" class="trip"></div>
     </section>
     <div class="col">
       <section class="tile" id="weather">
@@ -244,7 +249,8 @@ function loadDeps() {
     box.innerHTML = '';
     if (!list.length) { box.className = 'muted'; box.innerHTML = 'Inga avgångar just nu'; return; }
     box.className = '';
-    for (var i = 0; i < list.length && i < 8; i++) {
+    var maxDeps = window.innerHeight < 480 ? 3 : 5;
+    for (var i = 0; i < list.length && i < maxDeps; i++) {
       var d = list[i];
       var row = document.createElement('div'); row.className = 'dep';
       var b = document.createElement('span'); b.className = 'badge';
@@ -255,6 +261,28 @@ function loadDeps() {
       row.appendChild(b); row.appendChild(t); row.appendChild(m); box.appendChild(row);
     }
   }, function () { box.className = 'muted'; box.innerHTML = 'Ingen avgångsdata just nu'; });
+}
+
+/* ===== Reise nach Strömstad (über deinen Zwischendienst) ===== */
+function dur(m) { return m === null ? '' : (m >= 60 ? Math.floor(m / 60) + ' t ' + (m % 60) + ' min' : m + ' min'); }
+function loadTrip() {
+  if (!WORKER_URL) { return; }
+  var box = $('vtTrip');
+  getJSON(WORKER_URL + 'journey', function (j) {
+    var list = j.journeys || [];
+    box.innerHTML = '';
+    var h = document.createElement('h3'); h.appendChild(document.createTextNode('Till Strömstad'));
+    box.appendChild(h);
+    if (!list.length) { var n = document.createElement('div'); n.className = 'muted'; n.appendChild(document.createTextNode('Inga resor hittades')); box.appendChild(n); return; }
+    for (var i = 0; i < list.length && i < 2; i++) {
+      var r = list[i];
+      var a = document.createElement('div'); a.className = 't1';
+      a.appendChild(document.createTextNode('Avgår ' + r.dep + (r.inMins !== null ? ' (om ' + r.inMins + ' min)' : '') + ', framme ' + r.arr));
+      var b = document.createElement('div'); b.className = 't2';
+      b.appendChild(document.createTextNode(dur(r.durMins) + ', ' + (r.changes === 0 ? 'direkt' : r.changes + ' byte') + (r.lines.length ? ', ' + r.lines.join(' → ') : '')));
+      box.appendChild(a); box.appendChild(b);
+    }
+  }, function () { box.innerHTML = ''; });
 }
 
 /* ===== Sport (TheSportsDB, kostenloser Schlüssel) ===== */
@@ -306,6 +334,7 @@ loadWeather(); setInterval(loadWeather, 600000);
 loadISS();     setInterval(loadISS, 10000);
 loadDeps();    setInterval(loadDeps, 30000);
 loadSport();   setInterval(loadSport, 1800000);
+loadTrip();    setInterval(loadTrip, 120000);
 </script>
 </body>
 </html>
